@@ -1,5 +1,5 @@
 <?php
-/* Last update: 2026-11-27
+/* Last update: 2026-12-18
 ***** Jeremiah Meyer *****
 *****/
 namespace customstats\league;
@@ -19,9 +19,10 @@ class player {
 			/* Queries: player */
 			's_player'					=> 'SELECT * FROM `player` WHERE `playerID` = ? LIMIT 1',
 			's_player_by_ingame_name'	=> 'SELECT * FROM `player` WHERE `ingame_name` = ? LIMIT 1',
+			's_player_by_riot_PUUID'	=> 'SELECT * FROM `player` WHERE `riot_PUUID` = ? LIMIT 1',
 			'l_player'					=> 'SELECT * FROM `player`',
 
-			'i_player'					=> 'INSERT INTO `player` (`ingame_name`, `real_name`, `enabled`, `createTime`, `tag`) VALUES (?,?,?,?,?)',
+			'i_player'					=> 'INSERT INTO `player` (`ingame_name`, `riot_PUUID`, `real_name`, `enabled`, `createTime`, `tag`) VALUES (?,?,?,?,?,?)',
 			'u_player'               	=> 'UPDATE `player` SET WHERE `playerID` = ?',
 			]];
 
@@ -35,6 +36,7 @@ class player {
 		$alt = h::eX($req, [
 			'playerID'			=> '~1,4294967295/i',
 			'ingame_name'		=> '~1,30/s',
+			'riot_PUUID'		=> '~1,100/s',
 			'real_name'			=> '~1,30/s',
 			], $error, true);
 
@@ -85,7 +87,23 @@ class player {
 			return self::response(200, $entry);
 			}
 
-		// param order 3: empty
+		// param order 3: riot_PUUID
+		if(isset($alt['riot_PUUID'])){
+
+			// call to pdo function
+			$entry = self::pdo('s_player_by_riot_PUUID', [$alt['riot_PUUID']]);
+
+			// on error
+			if(!$entry) return self::response($entry === false ? 560 : 404);
+
+			// convert entry
+			$convert([$entry]);
+
+			// return success
+			return self::response(200, $entry);
+			}
+
+		// param order 4: empty
 		if(empty($alt)){
 
 			// if cached
@@ -125,6 +143,7 @@ class player {
 
 		// optional
 		$opt = h::eX($req, [
+			'riot_PUUID'	=> '~1,100/s',
 			'createTime'	=> '~Y-m-d H:i:s/d',
 			'enabled'		=> '~/b',
 			'tag'			=> '~/o',
@@ -132,6 +151,7 @@ class player {
 
 		// default
 		$opt += [
+			'riot_PUUID'	=> null,
 			'createTime'	=> h::dtstr('now', 'Y-m-d H:i:s'),
 			'enabled'		=> true,
 			'tag'			=> (object)[],
@@ -152,7 +172,7 @@ class player {
 		$opt['tag'] = json_encode($opt['tag']);
 
 		// create player
-		$playerID = self::pdo('i_player', [$mand['ingame_name'], $mand['real_name'], $opt['enabled'] ? 1 : 0, $opt['createTime'], $opt['tag']]);
+		$playerID = self::pdo('i_player', [$mand['ingame_name'], $opt['riot_PUUID'], $mand['real_name'], $opt['enabled'] ? 1 : 0, $opt['createTime'], $opt['tag']]);
 
 		// on error
 		if($playerID === false) return self::response(560);
